@@ -1,35 +1,74 @@
 importScripts("https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js");
+let encoder=null,sampleRate=44100,fadeSamples=0,trackCount=0,estimatedTotalSamples=0,processedSamples=0;
+let pendingLeft=null,pendingRight=null,pendingLength=0,encodedBatch=[],batchBytes=0;
+function sendEncoded(data){
+ if(!data||!data.length)return;
+ const copy=new Uint8Array(data.length);copy.set(data);encodedBatch.push(copy);batchBytes+=copy.length;
+ if(batchBytes>=128*1024)flushBatch();
+}
+function flushBatch(){
+ if(!batchBytes)return;
+ const out=new Uint8Array(batchBytes);let offset=0;
+ for(const part of encodedBatch){out.set(part,offset);offset+=part.length}
+ encodedBatch=[];batchBytes=0;
+ self.postMessage({type:"encoded-chunk",buffer:out.buffer},[out.buffer]);
+}
+function encodeFloat(left,right){
+ const block=1152;
+ for(let offset=0;offset<left.length;offset+=block){
+  const n=Math.min(block,left.length-offset),l=new Int16Array(n),r=new Int16Array(n);
+  for(let j=0;j<n;j++){
+   l[j]=Math.max(-32768,Math.min(32767,left[offset+j]*32767));
+   r[j]=Math.max(-32768,Math.min(32767,right[offset+j]*32767));
+  }
+  sendEncoded(encoder.encodeBuffer(l,r));
+  processedSamples+=n;
+  if(processedSamples%(block*100)<block){
+   const ratio=estimatedTotalSamples?Math.min(1,processedSamples/estimatedTotalSamples):0;
+   self.postMessage({type:"encode-progress",percent:Math.min(97,Math.round(52+45*ratio))});
+  }
+ }
+}
+function copyTail(source,length){const out=new Float32Array(length);out.set(source.subarray(source.length-length));return out}
+function processTrack(message){
+ const left=new Float32Array(message.left),right=new Float32Array(message.right);
+ const length=message.length,tailLength=Math.min(fadeSamples,Math.floor(length/2));
+ if(pendingLeft){
+  const overlap=Math.min(pendingLength,Math.floor(length/2),fadeSamples);
+  const extra=pendingLength-overlap;
+  if(extra)encodeFloat(pendingLeft.subarray(0,extra),pendingRight.subarray(0,extra));
+  const mixL=new Float32Array(overlap),mixR=new Float32Array(overlap);
+  for(let i=0;i<overlap;i++){
+   const p=i/Math.max(1,overlap),oldGain=Math.cos(p*Math.PI/2),newGain=Math.sin(p*Math.PI/2);
+   mixL[i]=pendingLeft[extra+i]*oldGain+left[i]*newGain;
+   mixR[i]=pendingRight[extra+i]*oldGain+right[i]*newGain;
+  }
+  encodeFloat(mixL,mixR);
+  const bodyEnd=Math.max(overlap,length-tailLength);
+  if(bodyEnd>overlap)encodeFloat(left.subarray(overlap,bodyEnd),right.subarray(overlap,bodyEnd));
+ }else{
+  const bodyEnd=Math.max(0,length-tailLength);
+  if(bodyEnd)encodeFloat(left.subarray(0,bodyEnd),right.subarray(0,bodyEnd));
+ }
+ pendingLength=tailLength;
+ pendingLeft=copyTail(left,tailLength);pendingRight=copyTail(right,tailLength);
+ self.postMessage({type:"mix-progress",percent:Math.round(22+28*(message.index+1)/trackCount)});
+}
 self.onmessage=function(event){
- const {tracks,sampleRate,bitrate}=event.data;
+ const m=event.data;
  try{
-  const fades=tracks.slice(1).map((t,i)=>Math.round(Math.min(t.fade,tracks[i].duration/2,t.duration/2)*sampleRate));
-  const starts=[0];
-  for(let i=1;i<tracks.length;i++)starts[i]=starts[i-1]+tracks[i-1].length-fades[i-1];
-  const total=starts[starts.length-1]+tracks[tracks.length-1].length;
-  const left=new Float32Array(total),right=new Float32Array(total);
-  for(let i=0;i<tracks.length;i++){
-   const t=tracks[i],l=new Float32Array(t.left),r=new Float32Array(t.right),start=starts[i],gain=t.gain,fadeIn=i>0?fades[i-1]:0,fadeOut=i<tracks.length-1?fades[i]:0;
-   for(let k=0;k<t.length;k++){
-    let g=gain;
-    if(fadeIn&&k<fadeIn)g*=Math.sin(k/fadeIn*Math.PI/2);
-    if(fadeOut&&k>t.length-fadeOut)g*=Math.cos((k-(t.length-fadeOut))/fadeOut*Math.PI/2);
-    left[start+k]+=l[k]*g;right[start+k]+=r[k]*g;
-   }
-   self.postMessage({type:"mix-progress",percent:Math.round(22+28*(i+1)/tracks.length)});
+  if(m.type==="start"){
+   sampleRate=m.sampleRate;fadeSamples=Math.round(m.fade*sampleRate);trackCount=m.trackCount;
+   estimatedTotalSamples=Math.round(m.estimatedDuration*sampleRate);
+   encoder=new lamejs.Mp3Encoder(2,sampleRate,m.bitrate);
+  }else if(m.type==="track"){
+   processTrack(m);
+   // Drop references to the transferred decoded PCM as soon as this track is processed.
+   pendingLeft=pendingLeft;pendingRight=pendingRight;
+  }else if(m.type==="finish"){
+   if(pendingLeft&&pendingLength)encodeFloat(pendingLeft,pendingRight);
+   const end=encoder.flush();sendEncoded(end);flushBatch();
+   self.postMessage({type:"done",duration:(processedSamples/sampleRate)});
   }
-  const encoder=new lamejs.Mp3Encoder(2,sampleRate,bitrate),chunks=[],block=1152;
-  for(let i=0;i<total;i+=block){
-   const n=Math.min(block,total-i),l=new Int16Array(n),r=new Int16Array(n);
-   for(let j=0;j<n;j++){
-    l[j]=Math.max(-32768,Math.min(32767,left[i+j]*32767));
-    r[j]=Math.max(-32768,Math.min(32767,right[i+j]*32767));
-   }
-   const out=encoder.encodeBuffer(l,r);if(out.length)chunks.push(new Uint8Array(out));
-   if(i%(block*100)===0)self.postMessage({type:"encode-progress",percent:Math.round(52+45*i/total)});
-  }
-  const end=encoder.flush();if(end.length)chunks.push(new Uint8Array(end));
-  const size=chunks.reduce((n,c)=>n+c.length,0),result=new Uint8Array(size);let offset=0;
-  for(const chunk of chunks){result.set(chunk,offset);offset+=chunk.length}
-  self.postMessage({type:"done",buffer:result.buffer,duration:total/sampleRate},[result.buffer]);
  }catch(error){self.postMessage({type:"error",message:error&&error.message?error.message:String(error)})}
 };
