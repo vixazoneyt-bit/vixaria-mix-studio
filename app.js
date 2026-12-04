@@ -100,38 +100,41 @@ $("#audioFiles").addEventListener("change",async e=>{
 function peak(buf){let m=0;for(let c=0;c<buf.numberOfChannels;c++){let a=buf.getChannelData(c);for(let i=0;i<a.length;i+=128)m=Math.max(m,Math.abs(a[i]))}return m||1}
 $("#makeAudio").onclick=async()=>{
  const btn=$("#makeAudio");btn.disabled=true;$("#audioBar").style.width="1%";$("#audioProgressLabel").textContent="Przygotowywanie eksportu MP3 · 1%";
- let worker=null;
+ let worker=null;const encodedChunks=[];
  try{
   if(!audioCtx)audioCtx=new AudioContext();
-  const tracks=project.tracks;
-  const decoded=await Promise.all(tracks.map(async(track,i)=>{
-   const pct=2+18*i/tracks.length;
-   $("#audioBar").style.width=pct+"%";$("#audioProgressLabel").textContent="Odczytywanie utworów · "+Math.round(pct)+"%";
-   return audioCtx.decodeAudioData(await track.file.arrayBuffer());
-  }));
-  $("#audioBar").style.width="22%";$("#audioProgressLabel").textContent="Przygotowywanie ścieżek do miksowania · 22%";
-  const sr=decoded[0].sampleRate,fade=+project.fade||0,transfer=[],payload=decoded.map((b,i)=>{
-   const left=b.getChannelData(0),right=b.numberOfChannels>1?b.getChannelData(1):left;
-   const gain=Math.min(2,.88/peak(b));
-   if(!transfer.includes(left.buffer))transfer.push(left.buffer);
-   if(!transfer.includes(right.buffer))transfer.push(right.buffer);
-   return {left:left.buffer,right:right.buffer,length:b.length,duration:b.duration,gain,fade};
-  });
-  decoded.length=0;
+  const tracks=project.tracks,sampleRate=audioCtx.sampleRate,fade=+project.fade||0;
+  const estimatedDuration=tracks.reduce((sum,t)=>sum+(t.duration||0),0)-Math.max(0,tracks.length-1)*fade;
   worker=new Worker("./mp3-worker.js");
-  const result=await new Promise((resolve,reject)=>{
-   worker.onmessage=e=>{
-    const d=e.data;
-    if(d.type==="mix-progress"){$("#audioBar").style.width=d.percent+"%";$("#audioProgressLabel").textContent="Łączenie utworów i crossfade · "+d.percent+"%"}
-    else if(d.type==="encode-progress"){$("#audioBar").style.width=d.percent+"%";$("#audioProgressLabel").textContent="Kodowanie MP3 · "+d.percent+"%"}
-    else if(d.type==="done")resolve(d);
-    else if(d.type==="error")reject(new Error(d.message));
-   };
-   worker.onerror=e=>reject(new Error(e.message||"Nie udało się uruchomić szybkiego kodowania MP3."));
-   worker.postMessage({tracks:payload,sampleRate:sr,bitrate:320},transfer);
-  });
+  let doneResolve,doneReject;
+  const finished=new Promise((resolve,reject)=>{doneResolve=resolve;doneReject=reject});
+  worker.onmessage=e=>{
+   const d=e.data;
+   if(d.type==="mix-progress"){$("#audioBar").style.width=d.percent+"%";$("#audioProgressLabel").textContent="Łączenie utworów i crossfade · "+d.percent+"%"}
+   else if(d.type==="encode-progress"){$("#audioBar").style.width=d.percent+"%";$("#audioProgressLabel").textContent="Kodowanie MP3 · "+d.percent+"%"}
+   else if(d.type==="encoded-chunk")encodedChunks.push(new Uint8Array(d.buffer));
+   else if(d.type==="done")doneResolve(d);
+   else if(d.type==="error")doneReject(new Error(d.message));
+  };
+  worker.onerror=e=>doneReject(new Error(e.message||"Nie udało się uruchomić szybkiego kodowania MP3."));
+  worker.postMessage({type:"start",sampleRate,bitrate:320,fade,trackCount:tracks.length,estimatedDuration});
+  for(let i=0;i<tracks.length;i++){
+   const track=tracks[i];$("#audioBar").style.width=(2+18*i/tracks.length)+"%";
+   $("#audioProgressLabel").textContent="Odczytywanie utworu "+(i+1)+" z "+tracks.length+" · "+Math.round(2+18*i/tracks.length)+"%";
+   const decoded=await audioCtx.decodeAudioData(await track.file.arrayBuffer());
+   const left=decoded.getChannelData(0),right=decoded.numberOfChannels>1?decoded.getChannelData(1):left;
+   const transfer=[left.buffer];if(right.buffer!==left.buffer)transfer.push(right.buffer);
+   worker.postMessage({type:"track",index:i,left:left.buffer,right:right.buffer,length:decoded.length,duration:decoded.duration},transfer);
+   // Only one decoded AudioBuffer is kept by the main thread at a time.
+   $("#audioBar").style.width=(20+2*(i+1)/tracks.length)+"%";
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  worker.postMessage({type:"finish"});
+  const result=await finished;
   worker.terminate();worker=null;
-  mp3Blob=new Blob([result.buffer],{type:"audio/mpeg"});project.audioOutput=mp3Blob;project.audioDuration=result.duration;
+  mp3Blob=new Blob(encodedChunks,{type:"audio/mpeg"});
+  if(!mp3Blob.size)throw new Error("Eksport zwrócił pusty plik.");
+  project.audioOutput=mp3Blob;project.audioDuration=result.duration;
   await put();$("#audioBar").style.width="100%";$("#audioProgressLabel").textContent="Gotowy mix MP3 · 100%";
   $("#downloadAudio").classList.remove("hidden");renderOutputs();
  }catch(e){$("#audioProgressLabel").textContent="Błąd eksportu MP3: "+(e?.message||"spróbuj ponownie");}
