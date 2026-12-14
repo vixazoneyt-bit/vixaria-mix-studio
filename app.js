@@ -157,7 +157,7 @@ $("#makeAudio").onclick=async()=>{
   project.audioOutput=mp3Blob;project.audioDuration=result.duration;
   let driveHistoryWarning="";
   if(project.driveSelectionIds?.length){
-   try{await markDriveFilesUsed(project.driveSelectionIds)}catch(historyError){driveHistoryWarning=" Uwaga: nie udało się zapisać historii wykorzystania utworów."}
+   try{await window.markDriveFilesUsed(project.driveSelectionIds)}catch(historyError){driveHistoryWarning=" Uwaga: nie udało się zapisać historii wykorzystania utworów."}
    project.tracks=[];delete project.driveSelectionIds;renderTracks();
   }
   await put();$("#audioBar").style.width="100%";$("#audioProgressLabel").textContent="Gotowy mix MP3 · 100%"+driveHistoryWarning;
