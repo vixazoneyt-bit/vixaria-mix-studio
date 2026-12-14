@@ -1,0 +1,120 @@
+(()=> {
+"use strict";
+const CLIENT_ID="838894615921-qt9eidph61n9q2cg007tr7kogm7488o3.apps.googleusercontent.com";
+const SCOPE="https://www.googleapis.com/auth/drive.readonly";
+let token="",tokenClient=null,folders=[],selectedFiles=[],busy=false;
+const el=id=>document.getElementById(id);
+const status=(msg)=>{el("driveMixStatus").textContent=msg};
+function setBusy(v){busy=v;el("driveAutoMix").disabled=v||!token||!el("driveFolder").value}
+function getToken(){
+ return new Promise((resolve,reject)=>{
+  if(!window.google?.accounts?.oauth2){reject(new Error("Nie załadował się moduł logowania Google. Odśwież aplikację i spróbuj ponownie."));return}
+  if(!tokenClient)tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:response=>{
+   if(response.error){reject(new Error(response.error_description||response.error));return}
+   token=response.access_token;resolve(token);
+  }});
+  tokenClient.requestAccessToken({prompt:token?"":"consent"});
+ });
+}
+async function api(url){
+ const response=await fetch(url,{headers:{Authorization:"Bearer "+token}});
+ if(response.status===401){token="";throw new Error("Sesja Google wygasła. Połącz ponownie z Google Drive.")}
+ let data={};try{data=await response.json()}catch{}
+ if(!response.ok)throw new Error(data.error?.message||("Błąd Google Drive: "+response.status));
+ return data;
+}
+async function listAll(q,fields){
+ let pageToken="",items=[];
+ do{
+  const params=new URLSearchParams({q, pageSize:"1000",fields:"nextPageToken,files("+fields+")",orderBy:"name"});
+  if(pageToken)params.set("pageToken",pageToken);
+  params.set("supportsAllDrives","true");params.set("includeItemsFromAllDrives","true");
+  const data=await api("https://www.googleapis.com/drive/v3/files?"+params.toString());
+  items.push(...(data.files||[]));pageToken=data.nextPageToken||"";
+ }while(pageToken);
+ return items;
+}
+async function loadFolders(){
+ status("Pobieram listę folderów z Dysku Google…");
+ folders=await listAll("mimeType='application/vnd.google-apps.folder' and trashed=false","id,name");
+ folders.sort((a,b)=>a.name.localeCompare(b.name,"pl"));
+ const select=el("driveFolder");select.innerHTML="";
+ const first=document.createElement("option");first.value="";first.textContent=folders.length?"— Wybierz folder —":"Nie znaleziono folderów";select.append(first);
+ for(const folder of folders){const option=document.createElement("option");option.value=folder.id;option.textContent=folder.name;select.append(option)}
+ select.disabled=!folders.length;
+ el("driveAutoMix").disabled=true;
+ status("Połączono. Wybierz folder zawierający pliki MP3.");
+}
+async function listMp3(folderId){
+ const files=await listAll("'"+folderId.replace(/'/g,"\\'")+"' in parents and trashed=false","id,name,mimeType,size,modifiedTime");
+ return files.filter(f=>/\.mp3$/i.test(f.name)&&f.mimeType!=="application/vnd.google-apps.folder");
+}
+function shuffle(items){
+ const a=items.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a;
+}
+async function getHistory(){
+ return await new Promise((resolve,reject)=>{
+  const request=db.transaction("driveHistory").objectStore("driveHistory").getAll();
+  request.onsuccess=()=>resolve(request.result||[]);request.onerror=()=>reject(request.error);
+ });
+}
+async function markDriveFilesUsed(ids){
+ const tx=db.transaction("driveHistory","readwrite"),store=tx.objectStore("driveHistory"),now=Date.now();
+ for(const id of ids)store.put({id,lastUsed:now});
+ await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Nie udało się zapisać historii."))});
+}
+function chooseFiles(files,history){
+ const map=new Map(history.map(item=>[item.id,item.lastUsed||0]));
+ const unused=files.filter(file=>!map.has(file.id));
+ if(unused.length>=40)return shuffle(unused).slice(0,40);
+ const oldest=files.filter(file=>map.has(file.id)).sort((a,b)=>(map.get(a.id)||0)-(map.get(b.id)||0));
+ return shuffle([...unused,...oldest.slice(0,40-unused.length)]);
+}
+async function downloadFile(file,index,total){
+ const response=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media",{headers:{Authorization:"Bearer "+token}});
+ if(response.status===401){token="";throw new Error("Sesja Google wygasła podczas pobierania. Połącz ponownie.")}
+ if(!response.ok)throw new Error("Nie udało się pobrać pliku „"+file.name+"” ("+response.status+").");
+ const blob=await response.blob();
+ if(!blob.size)throw new Error("Plik „"+file.name+"” jest pusty.");
+ status("Pobieranie utworów: "+index+" / "+total+" · "+file.name);
+ return {name:file.name,file:new File([blob],file.name,{type:"audio/mpeg"}),duration:0};
+}
+async function startAutoMix(){
+ if(busy)return;
+ const folderId=el("driveFolder").value;if(!folderId){status("Najpierw wybierz folder.");return}
+ setBusy(true);
+ try{
+  await appReady;
+  if(!token)await getToken();
+  status("Sprawdzam pliki MP3 w wybranym folderze…");
+  const files=await listMp3(folderId);
+  if(files.length<40)throw new Error("W tym folderze znaleziono tylko "+files.length+" plików MP3. Potrzeba co najmniej 40.");
+  const history=await getHistory(),chosen=chooseFiles(files,history);
+  if(chosen.length!==40)throw new Error("Nie udało się wybrać dokładnie 40 utworów.");
+  const tracks=[];
+  for(let i=0;i<chosen.length;i++)tracks.push(await downloadFile(chosen[i],i+1,40));
+  if(!project)newProject();
+  project.tracks=tracks;project.fade=5;project.audioOutput=null;project.audioDuration=0;project.audioDownloaded=false;project.videoOutput=null;project.videoSaved=false;project.videoDownloaded=false;project.driveSelectionIds=chosen.map(f=>f.id);
+  el("fade").value="5";el("fadeVal").textContent="5";renderTracks();updateStepChecks();
+  el("audioBar").style.width="0%";el("audioProgressLabel").textContent="Pobrano 40 utworów. Rozpoczynam automatyczny render…";
+  status("Pobrano 40 utworów. Renderowanie MP3 rozpoczęte.");
+  el("makeAudio").click();
+ }catch(error){status("Nie udało się utworzyć automatycznego mixu: "+(error?.message||String(error)));console.error(error)}
+ finally{setBusy(false)}
+}
+el("driveConnect").addEventListener("click",async()=>{
+ el("driveConnect").disabled=true;
+ try{await getToken();el("driveAccountStatus").textContent="Połączono z Google Drive";await loadFolders()}
+ catch(error){status("Logowanie nie powiodło się: "+(error?.message||String(error)))}
+ finally{el("driveConnect").disabled=false}
+});
+el("driveFolder").addEventListener("change",async()=>{
+ const folder=folders.find(f=>f.id===el("driveFolder").value);
+ el("driveAutoMix").disabled=!folder||!token||busy;
+ if(!folder){el("driveFolderInfo").textContent="Wybierz folder.";return}
+ el("driveFolderInfo").textContent="Wybrany folder: "+folder.name+". Sprawdzam liczbę MP3…";
+ try{const files=await listMp3(folder.id);selectedFiles=files;el("driveFolderInfo").textContent="Folder „"+folder.name+"”: znaleziono "+files.length+" plików MP3 (bez podfolderów).";el("driveAutoMix").disabled=files.length<40||!token||busy}
+ catch(error){el("driveFolderInfo").textContent=error.message;el("driveAutoMix").disabled=true}
+});
+el("driveAutoMix").addEventListener("click",startAutoMix);
+})();
