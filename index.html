@@ -19,7 +19,7 @@ footer{text-align:center;color:#806d88;font-size:11px;padding:20px}.step-check{d
 @media(min-width:700px){.grid{grid-template-columns:1fr 1fr;gap:12px}.grid .card{margin:12px 0}}
 </style></head>
 <body>
-<header><div><div class="logo">VIXARIA</div><div class="sub">MIX STUDIO 2.20</div></div><span class="tag">● LOKALNIE</span></header>
+<header><div><div class="logo">VIXARIA</div><div class="sub">MIX STUDIO 2.21</div></div><span class="tag">● LOKALNIE</span></header>
 <main>
 <h1>Twoje studio mixów 🎧</h1><p class="muted small">Muzyka, projekty i pliki robocze są przechowywane na tym urządzeniu.</p>
 <section class="card">
@@ -29,14 +29,6 @@ footer{text-align:center;color:#806d88;font-size:11px;padding:20px}.step-check{d
 </section>
 
 <div class="grid">
-<div class="grid">
-<section class="card"><h2><span class="step-check" id="step1Check">✓</span>1. Utwory muzyczne</h2>
-<div class="row" style="flex-wrap:wrap"><label class="pick">＋ Dodaj wiele plików audio<input id="audioFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg" multiple></label>
-<label class="pick secondary" style="margin-left:7px">♫ Gotowy mix<input id="readyMixFile" type="file" accept="audio/mpeg,.mp3"></label></div><p id="readyMixStatus" class="small muted" style="width:100%;margin:8px 0 0">Wybierz gotowy mix MP3.</p>
-<div id="tracks" class="muted small" style="padding:14px 0">Brak utworów w projekcie.</div>
-<div class="row between"><span class="small muted">Długość crossfade</span><b class="big"><span id="fadeVal">8</span>s</b></div><input id="fade" type="range" min="0" max="20" value="8">
-<p class="small muted" style="margin-top:12px">Głośność jest wyrównywana automatycznie. Eksport MP3: 320 kb/s.</p>
-</section>
 <section class="card" id="driveMixCard">
  <div class="row between"><h2>🎧 Automatyczny mix z Google Drive</h2><span class="tag">40 utworów</span></div>
  <p class="small muted">Wybierz folder z plikami MP3. Studio losowo dobierze 40 utworów, zastosuje 5-sekundowy crossfade i od razu rozpocznie renderowanie. Pliki na Dysku Google pozostają nietknięte.</p>
@@ -50,6 +42,16 @@ footer{text-align:center;color:#806d88;font-size:11px;padding:20px}.step-check{d
  <button id="driveAutoMix" style="width:100%;margin-top:8px" disabled>♫ Utwórz automatyczny mix · 40 utworów</button>
  <p id="driveMixStatus" class="small muted" aria-live="polite">Połącz Dysk Google, aby rozpocząć.</p>
 </section>
+
+<div class="grid">
+<section class="card"><h2><span class="step-check" id="step1Check">✓</span>1. Utwory muzyczne</h2>
+<div class="row" style="flex-wrap:wrap"><label class="pick">＋ Dodaj wiele plików audio<input id="audioFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg" multiple></label>
+<label class="pick secondary" style="margin-left:7px">♫ Gotowy mix<input id="readyMixFile" type="file" accept="audio/mpeg,.mp3"></label></div><p id="readyMixStatus" class="small muted" style="width:100%;margin:8px 0 0">Wybierz gotowy mix MP3.</p>
+<div id="tracks" class="muted small" style="padding:14px 0">Brak utworów w projekcie.</div>
+<div class="row between"><span class="small muted">Długość crossfade</span><b class="big"><span id="fadeVal">8</span>s</b></div><input id="fade" type="range" min="0" max="20" value="8">
+<p class="small muted" style="margin-top:12px">Głośność jest wyrównywana automatycznie. Eksport MP3: 320 kb/s.</p>
+</section>
+
 </div>
 <section class="card"><h2><span class="step-check" id="step2Check">✓</span>2. Gotowy mix MP3</h2><div class="row between"><span class="muted small">Przewidywana długość</span><b id="duration">—</b></div>
 <button id="makeAudio" style="width:100%;margin-top:14px" disabled>♫ Utwórz mix MP3</button><div class="bar"><span id="audioBar"></span></div><p id="audioProgressLabel" style="display:block;color:#fff;font-size:13px;font-weight:600;margin:10px 0 4px;min-height:20px" aria-live="polite">Gotowy do eksportu MP3</p>
@@ -69,5 +71,5 @@ footer{text-align:center;color:#806d88;font-size:11px;padding:20px}.step-check{d
 <div class="project" style="margin-top:10px"><div class="row between"><span class="small muted">Faktyczny czas renderowania</span><b id="videoTimerActual">00:00</b></div><div class="row between" style="margin-top:7px"><span class="small muted">Szacowany czas do końca</span><b id="videoTimerEstimate">—</b></div></div>
 <button id="downloadVideo" class="secondary hidden" style="width:100%;margin-top:12px">⇩ Pobierz film MP4</button>
 </section>
-<footer>VIXARIA MIX STUDIO · wersja 2.20 · lokalne studio Android</footer>
+<footer>VIXARIA MIX STUDIO · wersja 2.21 · lokalne studio Android</footer>
 </main><script src="https://accounts.google.com/gsi/client" async defer></script><script src="app.js"></script><script src="drive-mix.js"></script></body></html>
