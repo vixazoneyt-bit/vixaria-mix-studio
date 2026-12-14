@@ -98,7 +98,12 @@ async function startAutoMix(){
   el("fade").value="5";el("fadeVal").textContent="5";renderTracks();updateStepChecks();
   el("audioBar").style.width="0%";el("audioProgressLabel").textContent="Pobrano 40 utworów. Rozpoczynam automatyczny render…";
   status("Pobrano 40 utworów. Renderowanie MP3 rozpoczęte.");
-  await new Promise(resolve=>{\n   const label=el("audioProgressLabel");\n   const observer=new MutationObserver(()=>{if(label.textContent.includes("Gotowy mix MP3")||label.textContent.startsWith("Błąd eksportu MP3")){observer.disconnect();resolve()}});\n   observer.observe(label,{childList:true,characterData:true,subtree:true});\n   el("makeAudio").click();\n  });
+  await new Promise(resolve=>{
+   const label=el("audioProgressLabel");
+   const observer=new MutationObserver(()=>{if(label.textContent.includes("Gotowy mix MP3")||label.textContent.startsWith("Błąd eksportu MP3")){observer.disconnect();resolve()}});
+   observer.observe(label,{childList:true,characterData:true,subtree:true});
+   el("makeAudio").click();
+  });
  }catch(error){status("Nie udało się utworzyć automatycznego mixu: "+(error?.message||String(error)));console.error(error)}
  finally{setBusy(false)}
 }
