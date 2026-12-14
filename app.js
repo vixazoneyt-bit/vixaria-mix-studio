@@ -132,6 +132,7 @@ $("#makeAudio").onclick=async()=>{
    const d=e.data;
    if(d.type==="mix-progress"){$("#audioBar").style.width=d.percent+"%";$("#audioProgressLabel").textContent="Łączenie utworów i crossfade · "+d.percent+"%"}
    else if(d.type==="encode-progress"){$("#audioBar").style.width=d.percent+"%";$("#audioProgressLabel").textContent="Kodowanie MP3 · "+d.percent+"%"}
+   else if(d.type==="encoder-ready"){$("#audioProgressLabel").textContent=d.mode==="wasm"?"Szybki enkoder WebAssembly · 1%":"Tryb zgodności kodowania MP3 · 1%"}
    else if(d.type==="encoded-chunk")encodedChunks.push(new Uint8Array(d.buffer));
    else if(d.type==="done")doneResolve(d);
    else if(d.type==="error")doneReject(new Error(d.message));
