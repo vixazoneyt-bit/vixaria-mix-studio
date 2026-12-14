@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);let appReady;
 const DB="vixaria-studio-db",STORE="projects";let db,project=null,mp3Blob=null,videoBlob=null,animURL=null,imageURL=null,audioCtx=null,projectNameSaveTimer=null;const deletedProjectIds=new Set();
 const req=(r)=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open(DB,2);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE,{keyPath:"id"});if(!r.result.objectStoreNames.contains("driveHistory"))r.result.createObjectStore("driveHistory",{keyPath:"id"})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function allProjects(){return req(db.transaction(STORE).objectStore(STORE).getAll())}
 function updateStepChecks(){if(!project)return;const d=[!!project.tracks?.length,!!project.audioOutput||!!project.audioDownloaded,!!(project.animation||project.stillImage),!!project.videoOutput||!!project.videoSaved||!!project.videoDownloaded];d.forEach((v,i)=>{const el=$("#step"+(i+1)+"Check");if(el)el.classList.toggle("done",v)})}
 async function put(){if(!project||deletedProjectIds.has(project.id))return;const savedProject=project;savedProject.updated=Date.now();await req(db.transaction(STORE,"readwrite").objectStore(STORE).put(savedProject));if(project!==savedProject||deletedProjectIds.has(savedProject.id))return;renderProjects();updateStepChecks();$("#projectStatus").textContent="Zapisano automatycznie · "+new Date().toLocaleTimeString()}
@@ -155,7 +155,12 @@ $("#makeAudio").onclick=async()=>{
   mp3Blob=new Blob(encodedChunks,{type:"audio/mpeg"});
   if(!mp3Blob.size)throw new Error("Eksport zwrócił pusty plik.");
   project.audioOutput=mp3Blob;project.audioDuration=result.duration;
-  await put();$("#audioBar").style.width="100%";$("#audioProgressLabel").textContent="Gotowy mix MP3 · 100%";
+  let driveHistoryWarning="";
+  if(project.driveSelectionIds?.length){
+   try{await markDriveFilesUsed(project.driveSelectionIds)}catch(historyError){driveHistoryWarning=" Uwaga: nie udało się zapisać historii wykorzystania utworów."}
+   project.tracks=[];delete project.driveSelectionIds;renderTracks();
+  }
+  await put();$("#audioBar").style.width="100%";$("#audioProgressLabel").textContent="Gotowy mix MP3 · 100%"+driveHistoryWarning;
   $("#downloadAudio").classList.remove("hidden");renderOutputs();
  }catch(e){$("#audioProgressLabel").textContent="Błąd eksportu MP3: "+(e?.message||"spróbuj ponownie");}
  finally{if(worker)worker.terminate();btn.disabled=false}
