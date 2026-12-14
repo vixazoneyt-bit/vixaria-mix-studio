@@ -51,24 +51,44 @@ async function readDuration(file){
  });
 }
 $("#readyMixFile").addEventListener("change",async e=>{
- const file=e.target.files?.[0];e.target.value="";
+ const input=e.currentTarget,file=input.files?.[0];input.value="";
  if(!file)return;
- if(!(file.type==="audio/mpeg"||/\\.mp3$/i.test(file.name))){alert("Wybierz gotowy mix w formacie MP3.");return}
- if(!project)newProject();
- const duration=await readDuration(file);
- project.tracks=[];
- project.audioOutput=file;
- project.audioDuration=duration;
- project.audioDownloaded=false;
- project.videoOutput=null;
- project.videoSaved=false;
- mp3Blob=file;
- await put();
- renderTracks();
- await renderOutputs();
- 
- $("#makeVideo").disabled=!(project.animation||project.stillImage);
- $("#projectStatus").textContent="Gotowy mix dodany do projektu.";
+ const isMp3=file.type==="audio/mpeg"||file.type==="audio/mp3"||/\\.mp3$/i.test(file.name);
+ if(!isMp3){alert("Wybierz gotowy mix w formacie MP3.");return}
+ const status=$("#readyMixStatus");
+ status.textContent="Dodawanie pliku…";
+ try{
+  await appReady;
+  if(!project){
+   project={id:crypto.randomUUID(),name:"Nowy mix",tracks:[],fade:8,normalize:true,bitrate:320,animation:null,stillImage:null,audioOutput:null,videoOutput:null,audioDownloaded:false,videoSaved:false,videoDownloaded:false};
+   $("#projectName").value=project.name;$("#fade").value=8;$("#fadeVal").textContent="8";
+  }
+  const activeProject=project;
+  activeProject.tracks=[];
+  activeProject.audioOutput=file;
+  activeProject.audioDuration=0;
+  activeProject.audioDownloaded=false;
+  activeProject.videoOutput=null;
+  activeProject.videoSaved=false;
+  activeProject.videoDownloaded=false;
+  mp3Blob=file;
+  renderTracks();await renderOutputs();updateStepChecks();
+  status.textContent="Plik dodany ("+(file.size/1048576).toFixed(1)+" MB). Zapisywanie projektu…";
+  await put();
+  $("#makeVideo").disabled=!(activeProject.animation||activeProject.stillImage);
+  status.textContent="Mix zapisany. Odczytuję długość nagrania…";
+  readDuration(file).then(async duration=>{
+   if(project!==activeProject||activeProject.audioOutput!==file)return;
+   activeProject.audioDuration=duration;
+   renderTracks();
+   try{await put()}catch(err){console.warn("Nie udało się zapisać długości mixu:",err)}
+   status.textContent=duration>0?"Gotowy mix wczytany · "+fmt(duration)+" · "+(file.size/1048576).toFixed(1)+" MB":"Gotowy mix wczytany · "+(file.size/1048576).toFixed(1)+" MB. Długość zostanie odczytana podczas dalszej pracy.";
+  }).catch(()=>{status.textContent="Gotowy mix wczytany. Długość zostanie odczytana podczas dalszej pracy."});
+  $("#projectStatus").textContent="Gotowy mix dodany do projektu.";
+ }catch(err){
+  status.textContent="Nie udało się dodać pliku: "+(err?.message||String(err));
+  alert("Nie udało się dodać gotowego mixu. Sprawdź wolne miejsce w pamięci urządzenia i spróbuj ponownie.");
+ }
 });
 $("#audioFiles").addEventListener("change",async e=>{
  const input=e.currentTarget;
