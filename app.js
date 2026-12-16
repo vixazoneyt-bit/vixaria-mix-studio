@@ -258,24 +258,45 @@ async function makeVideoFast(fileHandle){
  }catch(err){if(output&&output.state!=='finalized'&&output.state!=='canceled'){try{await output.cancel()}catch{}}throw err}
 }
 function supportedMp4(){return ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1.42E01E','video/mp4'].find(x=>window.MediaRecorder?.isTypeSupported(x))}
-$('#makeVideo').onclick=async()=>{
- if(!project?.audioOutput||(!project.animation&&!project.stillImage&&!project.animationPlaylist?.length)){$('#videoStatus').textContent='Najpierw utwórz MP3 i dodaj animację albo gotowy obraz.';return}
+async function exportVideoForDrive(fileHandle,automaticName){
+ if(!project?.audioOutput||(!project.animation&&!project.stillImage&&!project.animationPlaylist?.length))throw Error('Brak gotowego mixu MP3 lub animacji.');
  const btn=$('#makeVideo');btn.disabled=true;$('#videoBar').style.width='0%';
  try{
-  let handle=null;
-  if('showSaveFilePicker'in window){handle=await window.showSaveFilePicker({suggestedName:(project.name||'VIXARIA mix').replace(/[^\w .-]/g,'_')+'.mp4',types:[{description:'Film MP4',accept:{'video/mp4':['.mp4']}}]})}
-  startVideoClock();$('#videoStatus').textContent='Przygotowuję szybki eksport…';
-  try{await makeVideoFast(handle)}catch(fastErr){
+  startVideoClock();$('#videoStatus').textContent='Przygotowuję automatyczny eksport filmu…';
+  try{await makeVideoFast(fileHandle||null)}catch(fastErr){
    if(fastErr?.name==='AbortError')throw fastErr;
-   if(handle)throw fastErr;
+   if(fileHandle)throw fastErr;
    if(project.animationPlaylist?.length)throw fastErr;
    if((project.audioDuration||0)>300)throw fastErr;
-   $('#videoStatus').textContent='Szybki silnik niedostępny na tym urządzeniu. Uruchamiam tryb zgodnościowy…';
+   $('#videoStatus').textContent='Szybki silnik niedostępny. Uruchamiam tryb zgodnościowy…';
    await makeVideoLegacy();
   }
+  if(automaticName){
+   if(fileHandle){
+    localStorage.setItem('vixaria_trans_next_number',String(Number(automaticName.match(/trans-(\d+)/)?.[1]||7)+1));
+   }else if(project.videoOutput){
+    const url=URL.createObjectURL(project.videoOutput),link=document.createElement('a');
+    link.href=url;link.download=automaticName;document.body.append(link);link.click();link.remove();
+    const oldBlob=project.videoOutput;
+    setTimeout(async()=>{URL.revokeObjectURL(url);if(project?.videoOutput===oldBlob){project.videoDownloaded=true;project.videoOutput=null;await put();renderOutputs()}},5000);
+    localStorage.setItem('vixaria_trans_next_number',String(Number(automaticName.match(/trans-(\d+)/)?.[1]||7)+1));
+   }else if(project.videoSaved){
+    localStorage.setItem('vixaria_trans_next_number',String(Number(automaticName.match(/trans-(\d+)/)?.[1]||7)+1));
+   }else throw Error('Film nie został zapisany.');
+   $('#videoStatus').textContent='Gotowy film zapisany jako '+automaticName+'.';
+  }
+  return true;
+ }finally{stopVideoClock();btn.disabled=false}
+}
+$('#makeVideo').onclick=async()=>{
+ if(!project?.audioOutput||(!project.animation&&!project.stillImage&&!project.animationPlaylist?.length)){$('#videoStatus').textContent='Najpierw utwórz MP3 i dodaj animację albo gotowy obraz.';return}
+ try{
+  let handle=null;
+  if('showSaveFilePicker'in window)handle=await window.showSaveFilePicker({suggestedName:(project.name||'VIXARIA mix').replace(/[^\w .-]/g,'_')+'.mp4',types:[{description:'Film MP4',accept:{'video/mp4':['.mp4']}}]});
+  await exportVideoForDrive(handle,null);
  }catch(e){$('#videoStatus').textContent=e?.name==='AbortError'?'Anulowano wybór miejsca zapisu.':('Eksport przerwany: '+(e?.message||String(e))+'. Projekt i pliki źródłowe zachowano.')}
- finally{stopVideoClock();btn.disabled=false}
 };
+window.exportVideoForDrive=exportVideoForDrive;
 
 async function renderOutputs(){const audioReady=!!project?.audioOutput&&!project?.audioDownloaded;$("#downloadAudio").classList.toggle("hidden",!audioReady);$("#downloadAudio").disabled=!audioReady;const videoReady=!!project?.videoOutput&&!project?.videoDownloaded;$("#downloadVideo").classList.toggle("hidden",!videoReady);$("#downloadVideo").disabled=!videoReady;}
 function downloadAndClear(key,name){
