@@ -6,14 +6,14 @@ let token="",tokenClient=null,folders=[],selectedFiles=[],busy=false;const FOLDE
 const el=id=>document.getElementById(id);
 const status=(msg)=>{el("driveMixStatus").textContent=msg};
 function setBusy(v){busy=v;el("driveAutoMix").disabled=v||!token||!el("driveFolder").value}
-function getToken(){
+function getToken(interactive=false){
  return new Promise((resolve,reject)=>{
   if(!window.google?.accounts?.oauth2){reject(new Error("Nie załadował się moduł logowania Google. Odśwież aplikację i spróbuj ponownie."));return}
   if(!tokenClient)tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:response=>{
    if(response.error){reject(new Error(response.error_description||response.error));return}
    token=response.access_token;resolve(token);
   }});
-  tokenClient.requestAccessToken({prompt:""});
+  tokenClient.requestAccessToken({prompt:interactive?"consent":""});
  });
 }
 async function api(url){
@@ -108,7 +108,7 @@ async function startAutoMix(){
 }
 el("driveConnect").addEventListener("click",async()=>{
  el("driveConnect").disabled=true;
- try{await getToken();el("driveAccountStatus").textContent="Połączono z Google Drive";await loadFolders()}
+ try{await getToken(true);el("driveAccountStatus").textContent="Połączono z Google Drive";await loadFolders()}
  catch(error){status("Logowanie nie powiodło się: "+(error?.message||String(error)))}
  finally{el("driveConnect").disabled=false}
 });
@@ -123,5 +123,5 @@ el("driveFolder").addEventListener("change",async()=>{
 window.markDriveFilesUsed=markDriveFilesUsed;
 el("driveAutoMix").addEventListener("click",startAutoMix);
 // Reconnect silently on app start when the user has already granted Drive access.
-(async()=>{try{await getToken();el("driveAccountStatus").textContent="Połączono automatycznie z Google Drive";await loadFolders()}catch(e){status("Aby używać automatycznego mixu, połącz Google Drive jeden raz.")}})();
+(async()=>{try{await getToken();el("driveAccountStatus").textContent="Połączono automatycznie z Google Drive";await loadFolders()}catch(e){status("Aby używać automatycznego mixu, połącz Google Drive jeden raz.")}finally{window.dispatchEvent(new Event("vixaria-drive-auth-attempted"))}})();
 })();
