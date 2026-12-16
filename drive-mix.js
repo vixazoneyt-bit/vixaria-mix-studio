@@ -83,8 +83,8 @@ async function startAutoMix(){
  if(!musicFolder){status("Nie znaleziono stałego folderu MUZYKA.");return}
  setBusy(true);
  try{
-  const nextNumber=Math.max(8,Number(localStorage.getItem("vixaria_trans_next_number")||8));
-  const outputName="trans-"+nextNumber+".mp4";
+  const nextNumber=Math.max(9,Number(localStorage.getItem("vixaria_trans_next_number")||9));
+  const outputName="Trans-"+nextNumber+".mp4";
   let outputHandle=null;
   if("showSaveFilePicker" in window){
    try{outputHandle=await window.showSaveFilePicker({suggestedName:outputName,types:[{description:"Film MP4",accept:{"video/mp4":[".mp4"]}}]})}
