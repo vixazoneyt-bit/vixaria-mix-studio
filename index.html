@@ -19,26 +19,24 @@ footer{text-align:center;color:#806d88;font-size:11px;padding:20px}.step-check{d
 @media(min-width:700px){.grid{grid-template-columns:1fr 1fr;gap:12px}.grid .card{margin:12px 0}.drive-tools-grid{grid-template-columns:1fr 1fr;gap:12px}.drive-tools-grid>.card{margin:12px 0}}
 </style></head>
 <body>
-<header><div><div class="logo">VIXARIA</div><div class="sub">MIX STUDIO 2.25</div></div><span class="tag">● LOKALNIE</span></header>
+<header><div><div class="logo">VIXARIA</div><div class="sub">MIX STUDIO 2.26</div></div><span class="tag">● LOKALNIE</span></header>
 <main>
 <h1>Twoje studio mixów 🎧</h1><p class="muted small">Muzyka, projekty i pliki robocze są przechowywane na tym urządzeniu.</p>
 <div id="projectCompat" hidden><button id="newProject" type="button"></button><input id="projectName" type="text"><div id="projects"></div><p id="projectStatus"></p></div>
 
 <div class="drive-tools-grid">
 <section class="card" id="driveMixCard">
- <div class="row between"><h2>🎧 Automatyczny mix z Google Drive</h2><span class="tag">40 utworów</span></div>
- <p class="small muted">Wybierz folder z plikami MP3. Studio losowo dobierze 40 utworów, zastosuje 5-sekundowy crossfade i od razu rozpocznie renderowanie. Pliki na Dysku Google pozostają nietknięte.</p>
+ <div class="row between"><h2>🎧 Automatyczny mix z Google Drive</h2><span class="tag">38 utworów</span></div>
+ <p class="small muted">Studio pobiera pliki wyłącznie ze stałego folderu MUZYKA i losowo dobiera 38 utworów, zastosuje 5-sekundowy crossfade i od razu rozpocznie renderowanie. Pliki na Dysku Google pozostają nietknięte.</p>
  <div class="row" style="flex-wrap:wrap">
   <button id="driveConnect">Połącz z Google Drive</button>
   <span id="driveAccountStatus" class="small muted">Nie połączono</span>
  </div>
- <label class="small muted" for="driveFolder" style="display:block;margin-top:12px">Folder z utworami MP3</label>
- <select id="driveFolder" disabled><option value="">Najpierw połącz Google Drive</option></select>
- <p id="driveFolderInfo" class="small muted">Wybierany jest tylko wskazany folder — bez podfolderów.</p>
- <button id="driveAutoMix" style="width:100%;margin-top:8px" disabled>♫ Utwórz automatyczny mix · 40 utworów</button>
+ <p id="driveFolderInfo" class="small muted">Stała biblioteka: MUZYKA.</p>
+ <button id="driveAutoMix" style="width:100%;margin-top:8px" disabled>♫ Utwórz automatyczny mix · 38 utworów</button>
  <p id="driveMixStatus" class="small muted" aria-live="polite">Połącz Dysk Google, aby rozpocząć.</p>
 </section>
-<div class="card" style="margin:0 0 12px;background:#1a1021"><h2>🎞️ Animacje z Google Drive</h2><p class="small muted">Wybierz jeden folder z plikami MP4. Studio losowo pobierze klipy i ułoży je w filmie — oryginały na Dysku pozostają bez zmian.</p><div class="row" style="flex-wrap:wrap"><button id="driveAnimConnect" class="secondary">Połącz z Google Drive</button><span id="driveAnimAccount" class="small muted">Nie połączono</span></div><label class="small muted" for="driveAnimFolder" style="display:block;margin-top:10px">Folder z animacjami MP4</label><select id="driveAnimFolder" disabled><option value="">Najpierw połącz Google Drive</option></select><label class="small muted" for="driveAnimMode" style="display:block;margin-top:10px">Sposób wykorzystania animacji</label><select id="driveAnimMode"><option value="mixed">Automatycznie: całe klipy i losowe fragmenty</option><option value="whole">Całe animacje</option><option value="fragments">Tylko losowe fragmenty</option></select><button id="driveAnimLoad" style="width:100%;margin-top:10px" disabled>Losuj animacje z folderu</button><p id="driveAnimStatus" class="small muted" aria-live="polite">Wybierz folder, aby przygotować tło filmu.</p></div>
+<div class="card" style="margin:0 0 12px;background:#1a1021"><h2>🎞️ Animacje z Google Drive</h2><p class="small muted">Studio korzysta wyłącznie ze stałego folderu ANIMACJE. Do każdego filmu losuje 4–5 plików MP4, łącząc całe klipy i ich fragmenty.</p><div class="row" style="flex-wrap:wrap"><button id="driveAnimConnect" class="secondary">Połącz z Google Drive</button><span id="driveAnimAccount" class="small muted">Nie połączono</span></div><p class="small muted">Stała biblioteka: ANIMACJE.</p><button id="driveAnimLoad" style="width:100%;margin-top:10px" disabled>Wylosuj 4–5 animacji</button><p id="driveAnimStatus" class="small muted" aria-live="polite">Wybierz folder, aby przygotować tło filmu.</p></div>
 </div>
 <section class="card"><h2><span class="step-check" id="step1Check">✓</span>1. Utwory muzyczne</h2>
 <div class="row" style="flex-wrap:wrap"><label class="pick">＋ Dodaj wiele plików audio<input id="audioFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg" multiple></label>
@@ -65,5 +63,5 @@ footer{text-align:center;color:#806d88;font-size:11px;padding:20px}.step-check{d
 <div class="project" style="margin-top:10px"><div class="row between"><span class="small muted">Faktyczny czas renderowania</span><b id="videoTimerActual">00:00</b></div><div class="row between" style="margin-top:7px"><span class="small muted">Szacowany czas do końca</span><b id="videoTimerEstimate">—</b></div></div>
 <button id="downloadVideo" class="secondary hidden" style="width:100%;margin-top:12px">⇩ Pobierz film MP4</button>
 </section>
-<footer>VIXARIA MIX STUDIO · wersja 2.25 · lokalne studio Android</footer>
+<footer>VIXARIA MIX STUDIO · wersja 2.26 · lokalne studio Android</footer>
 </main><script src="https://accounts.google.com/gsi/client" async defer></script><script src="app.js"></script><script src="drive-mix.js"></script><script src="drive-animation.js"></script></body></html>
