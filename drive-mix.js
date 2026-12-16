@@ -2,7 +2,7 @@
 "use strict";
 const CLIENT_ID="838894615921-qt9eidph61n9q2cg007tr7kogm7488o3.apps.googleusercontent.com";
 const SCOPE="https://www.googleapis.com/auth/drive.readonly";
-let token="",tokenClient=null,folders=[],selectedFiles=[],busy=false;
+let token="",tokenClient=null,folders=[],selectedFiles=[],busy=false;const FOLDER_KEY="vixaria_drive_mp3_folder_v1";
 const el=id=>document.getElementById(id);
 const status=(msg)=>{el("driveMixStatus").textContent=msg};
 function setBusy(v){busy=v;el("driveAutoMix").disabled=v||!token||!el("driveFolder").value}
@@ -13,12 +13,12 @@ function getToken(){
    if(response.error){reject(new Error(response.error_description||response.error));return}
    token=response.access_token;resolve(token);
   }});
-  tokenClient.requestAccessToken({prompt:token?"":"consent"});
+  tokenClient.requestAccessToken({prompt:""});
  });
 }
 async function api(url){
  const response=await fetch(url,{headers:{Authorization:"Bearer "+token}});
- if(response.status===401){token="";throw new Error("Sesja Google wygasła. Połącz ponownie z Google Drive.")}
+ if(response.status===401){token="";await getToken();return api(url)}
  let data={};try{data=await response.json()}catch{}
  if(!response.ok)throw new Error(data.error?.message||("Błąd Google Drive: "+response.status));
  return data;
@@ -41,9 +41,8 @@ async function loadFolders(){
  const select=el("driveFolder");select.innerHTML="";
  const first=document.createElement("option");first.value="";first.textContent=folders.length?"— Wybierz folder —":"Nie znaleziono folderów";select.append(first);
  for(const folder of folders){const option=document.createElement("option");option.value=folder.id;option.textContent=folder.name;select.append(option)}
- select.disabled=!folders.length;
- el("driveAutoMix").disabled=true;
- status("Połączono. Wybierz folder zawierający pliki MP3.");
+ select.disabled=!folders.length;const saved=localStorage.getItem(FOLDER_KEY);if(saved&&folders.some(f=>f.id===saved)){select.value=saved;el("driveAutoMix").disabled=false;el("driveFolder").dispatchEvent(new Event("change"));}else el("driveAutoMix").disabled=true;
+ status("Połączono. Wybrany wcześniej folder został przywrócony.");
 }
 async function listMp3(folderId){
  const files=await listAll("'"+folderId.replace(/'/g,"\\'")+"' in parents and trashed=false","id,name,mimeType,size,modifiedTime");
@@ -72,7 +71,7 @@ function chooseFiles(files,history){
 }
 async function downloadFile(file,index,total){
  const response=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media",{headers:{Authorization:"Bearer "+token}});
- if(response.status===401){token="";throw new Error("Sesja Google wygasła podczas pobierania. Połącz ponownie.")}
+ if(response.status===401){token="";await getToken();return downloadFile(file,index,total)}
  if(!response.ok)throw new Error("Nie udało się pobrać pliku „"+file.name+"” ("+response.status+").");
  const blob=await response.blob();
  if(!blob.size)throw new Error("Plik „"+file.name+"” jest pusty.");
@@ -114,7 +113,7 @@ el("driveConnect").addEventListener("click",async()=>{
  finally{el("driveConnect").disabled=false}
 });
 el("driveFolder").addEventListener("change",async()=>{
- const folder=folders.find(f=>f.id===el("driveFolder").value);
+ const folder=folders.find(f=>f.id===el("driveFolder").value);if(folder)localStorage.setItem(FOLDER_KEY,folder.id);else localStorage.removeItem(FOLDER_KEY);
  el("driveAutoMix").disabled=!folder||!token||busy;
  if(!folder){el("driveFolderInfo").textContent="Wybierz folder.";return}
  el("driveFolderInfo").textContent="Wybrany folder: "+folder.name+". Sprawdzam liczbę MP3…";
@@ -123,4 +122,6 @@ el("driveFolder").addEventListener("change",async()=>{
 });
 window.markDriveFilesUsed=markDriveFilesUsed;
 el("driveAutoMix").addEventListener("click",startAutoMix);
+// Reconnect silently on app start when the user has already granted Drive access.
+(async()=>{try{await getToken();el("driveAccountStatus").textContent="Połączono automatycznie z Google Drive";await loadFolders()}catch(e){status("Aby używać automatycznego mixu, połącz Google Drive jeden raz.")}})();
 })();
