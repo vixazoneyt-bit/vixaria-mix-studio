@@ -92,9 +92,9 @@ async function startAutoMix(){
   }
   await appReady;
   if(!token)await getToken();
-  status("Sprawdzam pliki MP3 w wybranym folderze…");
-  const files=await listMp3(folderId);
-  if(files.length<40)throw new Error("W tym folderze znaleziono tylko "+files.length+" plików MP3. Potrzeba co najmniej 40.");
+  status("Sprawdzam bibliotekę MUZYKA…");
+  const files=await listMp3(musicFolder.id);
+  if(files.length<38)throw new Error("Folder MUZYKA zawiera tylko "+files.length+" plików MP3. Potrzeba co najmniej 38.");
   const history=await getHistory(),chosen=chooseFiles(files,history);
   if(chosen.length!==38)throw new Error("Nie udało się wybrać dokładnie 38 utworów.");
   const tracks=[];
