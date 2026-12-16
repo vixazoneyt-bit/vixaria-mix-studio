@@ -19,7 +19,7 @@ footer{text-align:center;color:#806d88;font-size:11px;padding:20px}.step-check{d
 @media(min-width:700px){.grid{grid-template-columns:1fr 1fr;gap:12px}.grid .card{margin:12px 0}}
 </style></head>
 <body>
-<header><div><div class="logo">VIXARIA</div><div class="sub">MIX STUDIO 2.21</div></div><span class="tag">● LOKALNIE</span></header>
+<header><div><div class="logo">VIXARIA</div><div class="sub">MIX STUDIO 2.22</div></div><span class="tag">● LOKALNIE</span></header>
 <main>
 <h1>Twoje studio mixów 🎧</h1><p class="muted small">Muzyka, projekty i pliki robocze są przechowywane na tym urządzeniu.</p>
 <section class="card">
@@ -59,7 +59,7 @@ footer{text-align:center;color:#806d88;font-size:11px;padding:20px}.step-check{d
 
 </section></div>
 <section class="card"><h2><span class="step-check" id="step3Check">✓</span>3. Tło filmu</h2>
-<div class="row" style="flex-wrap:wrap"><label class="pick">▣ Wgraj gotową animację MP4<input id="videoFile" type="file" accept="video/mp4,video/*"></label><label class="pick" style="background:linear-gradient(100deg,#8b48ff,#5734a8)">▧ Wgraj gotowy obraz<input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/*"></label></div>
+<div class="card" style="margin:0 0 12px;background:#1a1021"><h2>🎞️ Animacje z Google Drive</h2><p class="small muted">Wybierz jeden folder z plikami MP4. Studio losowo pobierze klipy i ułoży je w filmie — oryginały na Dysku pozostają bez zmian.</p><div class="row" style="flex-wrap:wrap"><button id="driveAnimConnect" class="secondary">Połącz z Google Drive</button><span id="driveAnimAccount" class="small muted">Nie połączono</span></div><label class="small muted" for="driveAnimFolder" style="display:block;margin-top:10px">Folder z animacjami MP4</label><select id="driveAnimFolder" disabled><option value="">Najpierw połącz Google Drive</option></select><label class="small muted" for="driveAnimMode" style="display:block;margin-top:10px">Sposób wykorzystania animacji</label><select id="driveAnimMode"><option value="mixed">Automatycznie: całe klipy i losowe fragmenty</option><option value="whole">Całe animacje</option><option value="fragments">Tylko losowe fragmenty</option></select><button id="driveAnimLoad" style="width:100%;margin-top:10px" disabled>Losuj animacje z folderu</button><p id="driveAnimStatus" class="small muted" aria-live="polite">Wybierz folder, aby przygotować tło filmu.</p></div><div class="row" style="flex-wrap:wrap"><label class="pick">▣ Wgraj gotową animację MP4<input id="videoFile" type="file" accept="video/mp4,video/*"></label><label class="pick" style="background:linear-gradient(100deg,#8b48ff,#5734a8)">▧ Wgraj gotowy obraz<input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/*"></label></div>
 <p class="small muted" id="videoInfo">Nie dodano animacji ani obrazu.</p>
 
 <video id="preview" controls playsinline muted class="hidden" style="width:100%;max-height:230px;border-radius:12px;background:#08060b;margin-top:10px"></video><img id="imagePreview" alt="Podgląd gotowego obrazu" class="hidden" style="width:100%;max-height:300px;object-fit:contain;border-radius:12px;background:#08060b;margin-top:10px">
@@ -71,5 +71,5 @@ footer{text-align:center;color:#806d88;font-size:11px;padding:20px}.step-check{d
 <div class="project" style="margin-top:10px"><div class="row between"><span class="small muted">Faktyczny czas renderowania</span><b id="videoTimerActual">00:00</b></div><div class="row between" style="margin-top:7px"><span class="small muted">Szacowany czas do końca</span><b id="videoTimerEstimate">—</b></div></div>
 <button id="downloadVideo" class="secondary hidden" style="width:100%;margin-top:12px">⇩ Pobierz film MP4</button>
 </section>
-<footer>VIXARIA MIX STUDIO · wersja 2.21 · lokalne studio Android</footer>
-</main><script src="https://accounts.google.com/gsi/client" async defer></script><script src="app.js"></script><script src="drive-mix.js"></script></body></html>
+<footer>VIXARIA MIX STUDIO · wersja 2.22 · lokalne studio Android</footer>
+</main><script src="https://accounts.google.com/gsi/client" async defer></script><script src="app.js"></script><script src="drive-mix.js"></script><script src="drive-animation.js"></script></body></html>
