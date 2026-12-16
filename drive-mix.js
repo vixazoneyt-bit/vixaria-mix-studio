@@ -83,6 +83,13 @@ async function startAutoMix(){
  const folderId=el("driveFolder").value;if(!folderId){status("Najpierw wybierz folder.");return}
  setBusy(true);
  try{
+  const nextNumber=Math.max(8,Number(localStorage.getItem("vixaria_trans_next_number")||8));
+  const outputName="trans-"+nextNumber+".mp4";
+  let outputHandle=null;
+  if("showSaveFilePicker" in window){
+   try{outputHandle=await window.showSaveFilePicker({suggestedName:outputName,types:[{description:"Film MP4",accept:{"video/mp4":[".mp4"]}}]})}
+   catch(pickerError){if(pickerError?.name==="AbortError"){status("Anulowano wybór miejsca zapisu. Mix nie został rozpoczęty.");return}throw pickerError}
+  }
   await appReady;
   if(!token)await getToken();
   status("Sprawdzam pliki MP3 w wybranym folderze…");
@@ -97,12 +104,19 @@ async function startAutoMix(){
   el("fade").value="5";el("fadeVal").textContent="5";renderTracks();updateStepChecks();
   el("audioBar").style.width="0%";el("audioProgressLabel").textContent="Pobrano 40 utworów. Rozpoczynam automatyczny render…";
   status("Pobrano 40 utworów. Renderowanie MP3 rozpoczęte.");
-  await new Promise(resolve=>{
+  const audioResult=await new Promise(resolve=>{
    const label=el("audioProgressLabel");
-   const observer=new MutationObserver(()=>{if(label.textContent.includes("Gotowy mix MP3")||label.textContent.startsWith("Błąd eksportu MP3")){observer.disconnect();resolve()}});
+   const observer=new MutationObserver(()=>{if(label.textContent.includes("Gotowy mix MP3")||label.textContent.startsWith("Błąd eksportu MP3")){observer.disconnect();resolve(label.textContent)}});
    observer.observe(label,{childList:true,characterData:true,subtree:true});
    el("makeAudio").click();
   });
+  if(!audioResult.includes("Gotowy mix MP3"))throw new Error(audioResult||"Nie udało się utworzyć mixu MP3.");
+  status("Mix MP3 gotowy. Automatycznie przygotowuję animacje z Google Drive…");
+  const animationsReady=await window.prepareDriveAnimations?.();
+  if(!animationsReady||!project?.animationPlaylist?.length)throw new Error("Nie udało się przygotować animacji. Sprawdź zapisany folder MP4.");
+  status("Animacje gotowe. Rozpoczynam tworzenie filmu MP4…");
+  await window.exportVideoForDrive(outputHandle,outputName);
+  status("Zakończono! Gotowy film zapisano jako "+outputName+".");
  }catch(error){status("Nie udało się utworzyć automatycznego mixu: "+(error?.message||String(error)));console.error(error)}
  finally{setBusy(false)}
 }
