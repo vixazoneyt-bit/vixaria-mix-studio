@@ -108,7 +108,7 @@ async function startAutoMix(){
 }
 el("driveConnect").addEventListener("click",async()=>{
  el("driveConnect").disabled=true;
- try{await getToken(true);el("driveAccountStatus").textContent="Połączono z Google Drive";await loadFolders()}
+ try{await getToken(true);el("driveAccountStatus").textContent="Połączono z Google Drive";await loadFolders();window.dispatchEvent(new Event("vixaria-drive-auth-attempted"))}
  catch(error){status("Logowanie nie powiodło się: "+(error?.message||String(error)))}
  finally{el("driveConnect").disabled=false}
 });
